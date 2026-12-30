@@ -123,13 +123,32 @@
     scene.add(dirLight);
 
     // --- GROUND & ROADS (BENGALURU GRID) ---
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(400, 400),
-      new THREE.MeshLambertMaterial({ color: 0x3b7a3b }) // Lush Cubbon Park green base
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    function createTerrainTile({ size = 200, segments = 32, offsetX = 0, offsetZ = 0, hillHeight = 14 }) {
+  const geo = new THREE.PlaneGeometry(size, size, segments, segments);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const worldX = pos.getX(i) + offsetX;
+    const worldZ = pos.getZ(i) + offsetZ;
+    const dist = Math.hypot(worldX, worldZ);
+    const edge = THREE.MathUtils.clamp((dist - 90) / 180, 0, 1);
+    const wave = Math.sin(worldX * 0.03) * Math.cos(worldZ * 0.03) * 0.5 + Math.sin((worldX + worldZ) * 0.015) * 0.5;
+    pos.setY(i, edge * edge * Math.max(0, wave + 0.5) * hillHeight);
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x3b7a3b }));
+  mesh.position.set(offsetX, 0, offsetZ);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+const terrainGroup = new THREE.Group();
+for (let gx = -1; gx <= 1; gx++) {
+  for (let gz = -1; gz <= 1; gz++) {
+    terrainGroup.add(createTerrainTile({ offsetX: gx * 200, offsetZ: gz * 200 }));
+  }
+}
+scene.add(terrainGroup);
 
     function createRoad(w, d, x, z) {
       const road = new THREE.Mesh(
